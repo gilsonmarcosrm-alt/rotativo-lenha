@@ -38,6 +38,17 @@
   .linha input#confLetra { width:38%; text-transform:uppercase; }
   .leu { text-align:center; font-size:18px; }
   .leu b { font-size:24px; }
+  /* camera (igual ao app antigo) */
+  #telaCamera { padding:0; background:#000; position:fixed; inset:0; }
+  #video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
+  #flash.on { opacity:.6; transition:none; }
+  .rodape { position:absolute; left:0; right:0; bottom:0; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); display:flex; align-items:center; justify-content:space-between; }
+  #disparo { flex-shrink:0; width:86px; height:86px; border-radius:50%; border:6px solid #fff; background:rgba(255,255,255,.35); }
+  #disparo:active { background:#fff; }
+  .mini { color:#fff; background:rgba(0,0,0,.5); border:0; border-radius:12px; font-size:17px; padding:12px 14px; min-width:96px; }
+  #contaCam { color:#fff; font-size:20px; font-weight:700; min-width:60px; text-align:center; }
+  #instalar { background:#fef7e0; border:1px solid #f9ab00; }
 </style>
 </head>
 <body>
@@ -54,8 +65,8 @@
   </div>
   <div class="barra" id="barra" hidden><div></div></div>
   <div class="info" id="situacao">Carregando...</div>
-  <button class="btn" id="btnCamera">📷 Tirar foto</button>
-  <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+  <div class="info" id="instalar" hidden></div>
+  <button class="btn" id="btnCamera">📷 CONTAR</button>
   <button class="btn cinza" id="btnGaleria">🖼️ Trazer fotos da galeria</button>
   <input type="file" id="galeria" accept="image/*" multiple hidden>
   <button class="btn laranja" id="btnConferir" hidden>👀 Conferir fotos duvidosas</button>
@@ -64,7 +75,21 @@
   <div id="links"></div>
   <div class="espaco"></div>
   <button class="btn vermelho" id="btnNova">🗑 Nova contagem (apagar tudo)</button>
-  <p class="sub" style="font-size:12px" id="versao">versão offline 1</p>
+  <p class="sub" style="font-size:12px" id="versao">versão offline 2</p>
+</section>
+
+<!-- Camera -->
+<section id="telaCamera" class="tela">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="flash"></div>
+  <button class="mini" id="lanterna" hidden style="position:absolute;right:12px;bottom:calc(130px + env(safe-area-inset-bottom))">🔦 Lanterna</button>
+  <div id="zooms" hidden style="position:absolute;left:0;right:0;bottom:calc(185px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px"></div>
+  <button class="mini" id="fecharCamera" style="position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top))">‹ Voltar</button>
+  <div class="rodape">
+    <div style="position:relative;width:90px;height:150px;border-radius:12px;overflow:hidden;border:3px solid #fff;background:rgba(255,255,255,.15);flex-shrink:0"><img id="miniatura" alt="" style="position:absolute;left:50%;top:50%;width:150px;height:90px;object-fit:cover;transform:translate(-50%,-50%) rotate(90deg);visibility:hidden"></div>
+    <button id="disparo" aria-label="Tirar foto"></button>
+    <div id="contaCam">0</div>
+  </div>
 </section>
 
 <!-- Conferir -->

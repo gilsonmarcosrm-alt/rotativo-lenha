@@ -1,6 +1,6 @@
 // Inventario Lenha - versao offline: fotos, leitura, conferencia, Excel, PDF e e-mail, tudo no celular.
 const $ = id => document.getElementById(id);
-const VERSAO = 'versão offline 1';
+const VERSAO = 'versão offline 2';
 
 // ---------- banco no celular ----------
 let banco;
@@ -57,8 +57,17 @@ function barra(fracao) { $('barra').hidden = fracao == null; if (fracao != null)
 
 // ---------- trazer fotos ----------
 let importando = false;
+// abre a foto; celular antigo (sem createImageBitmap) usa o jeito simples
+async function abrirImagem(blob) {
+  if (window.createImageBitmap) try { return await createImageBitmap(blob); } catch (e) {}
+  return new Promise((ok, erro) => {
+    const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); erro(new Error('foto')); };
+    im.src = u;
+  });
+}
 async function reduzir(arquivo) {
-  const im = await createImageBitmap(arquivo);
+  const im = await abrirImagem(arquivo);
   const s = Math.min(1, 1024 / Math.max(im.width, im.height));
   const c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
   c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.close && im.close();
@@ -98,17 +107,18 @@ async function importar(arquivos) {
 // ---------- leitura das etiquetas ----------
 let lendo = false, trava = null;
 async function lerTudo() {
-  if (lendo) return;
+  if (lendo || fluxo) return;   // com a camera aberta nao le: camera fica rapida
   const fila = dados.filter(d => d.estado === 'nova'); if (!fila.length) { atualizar(); return; }
   lendo = true; atualizar('Preparando o leitor...');
   try { trava = await navigator.wakeLock?.request('screen'); } catch (e) {}
   try { await Leitor.iniciar(m => atualizar(m)); }
-  catch (e) { lendo = false; atualizar('Não consegui abrir o leitor. Abra o app uma vez com internet para ele baixar o leitor.'); return; }
+  catch (e) { lendo = false; atualizar(motivoLeitor(e)); return; }
   const t0 = Date.now(); let feitas = 0;
   for (const d of fila) {
+    if (fluxo) break;           // abriu a camera: para e continua depois
     try {
       const bytes = await pegarFoto(d.id);
-      const im = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      const im = await abrirImagem(new Blob([bytes], { type: "image/jpeg" }));
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); im.close && im.close();
       const r = await Leitor.ler(c); c.width = c.height = 0;
       d.auto = r; d.numero = r.numero; d.letra = r.letra; d.estado = r.certeza === 'ok' ? 'ok' : 'duvida';
@@ -119,13 +129,101 @@ async function lerTudo() {
     atualizar(`Lendo ${feitas} de ${fila.length}... falta ${falta < 1 ? 'menos de 1 min' : 'uns ' + falta + ' min'}. Deixe o app aberto.`);
   }
   lendo = false; barra(null); try { trava && trava.release(); } catch (e) {}
-  ultimaCamera(); atualizar();
+  atualizar();
 }
 
-function ultimaCamera() {
-  if (!fotoDaCamera) return; const d = dados.find(x => x.id === fotoDaCamera); fotoDaCamera = null;
-  if (d && d.estado === 'ok') alert(`Lido: ${d.numero} ${d.letra}`);
+// explica em portugues simples por que o leitor nao abriu neste celular
+function motivoLeitor(e) {
+  const m = String((e && e.message) || e || ''), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (m === 'SEM_WASM' || typeof WebAssembly !== 'object')
+    return ios ? 'Este iPhone bloqueou o leitor. Se o "Modo de Isolamento" estiver ligado (Ajustes > Privacidade), desligue para este site, ou atualize o iPhone.'
+               : 'O navegador deste celular não roda o leitor. Abra o link no Google Chrome atualizado.';
+  if (!navigator.onLine) return 'Sem internet na primeira vez. Abra o app uma vez com internet para ele baixar o leitor (uns 40 MB).';
+  if (/memory|memória|allocation|out of/i.test(m)) return 'Este celular ficou sem memória para o leitor. Feche os outros apps e abra de novo.';
+  return 'Não consegui abrir o leitor (' + m.slice(0, 120) + '). Feche e abra o app com internet. Se repetir, mande um print desta tela.';
 }
+
+// ---------- camera: igual ao app antigo (foto deitada, rapida, sem travas) ----------
+let fluxo = null, fotosTela = 0, gravX = 0;
+addEventListener('devicemotion', e => { const g = e.accelerationIncludingGravity; if (g) gravX = g.x || 0; });
+function girar90(c, sentido) {
+  const g = document.createElement('canvas'); g.width = c.height; g.height = c.width;
+  const x = g.getContext('2d'); x.translate(g.width / 2, g.height / 2); x.rotate(sentido * Math.PI / 2);
+  x.drawImage(c, -c.width / 2, -c.height / 2); return g;
+}
+async function abrirCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('galeria').click(); return; } // sem camera no app: usa a do celular
+  mostrar('telaCamera'); fotosTela = 0; $('contaCam').textContent = '0';
+  // iOS pede movimento para saber se o celular esta deitado
+  try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {}); } catch (e) {}
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $('video').srcObject = fluxo;
+    try { await $('video').play(); } catch (e) {} // iPhone: sem isso a tela da camera fica preta
+    const trilha = fluxo.getVideoTracks()[0];
+    let cap = {}; try { cap = trilha.getCapabilities ? trilha.getCapabilities() : {}; } catch (e) {}
+    const z = $('zooms'); z.innerHTML = '';
+    if (cap.zoom && cap.zoom.max > 1) {
+      const niveis = [cap.zoom.min < 1 ? cap.zoom.min : null, 1, 2, cap.zoom.max >= 4 ? 4 : null].filter(n => n && n >= cap.zoom.min && n <= cap.zoom.max);
+      for (const n of niveis) {
+        const b = document.createElement('button'); b.className = 'mini'; b.style.minWidth = '64px'; b.textContent = (Math.round(n * 10) / 10) + 'x';
+        b.onclick = async () => { try { await trilha.applyConstraints({ advanced: [{ zoom: n }] }); } catch (e) {}
+          z.querySelectorAll('button').forEach(x => x.style.background = 'rgba(0,0,0,.5)'); b.style.background = '#e37400'; };
+        if (n === 1) b.style.background = '#e37400';
+        z.append(b);
+      }
+      z.hidden = false;
+    } else z.hidden = true;
+    const bt = $('lanterna'); bt.hidden = !cap.torch; let acesa = false; bt.textContent = '🔦 Lanterna';
+    bt.onclick = async () => { acesa = !acesa;
+      try { await trilha.applyConstraints({ advanced: [{ torch: acesa }] }); bt.textContent = acesa ? '🔦 Apagar' : '🔦 Lanterna'; } catch (e) { acesa = false; } };
+  } catch (e) {
+    fecharCamera();
+    alert('Não consegui abrir a câmera. Libere o acesso à câmera para este site nas configurações do celular. Por enquanto, use "Trazer fotos da galeria".');
+  }
+}
+function fecharCamera() {
+  if (fluxo) fluxo.getTracks().forEach(t => t.stop());
+  fluxo = null; $('video').srcObject = null; mostrar('telaInicio'); atualizar(); lerTudo();
+}
+// foto inteira, sem corte, 1024 px; se sair em pe, deita (igual ao app antigo)
+async function disparar() {
+  const v = $('video'); if (!v.videoWidth) return;
+  const s = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight));
+  let c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  if (c.height > c.width) c = girar90(c, Math.abs(gravX) > 6 && gravX < 0 ? 1 : -1);
+  const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
+  try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+  fotosTela++; $('contaCam').textContent = fotosTela;
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.6)); c.width = c.height = 0;
+  if (!blob) return;
+  const m = $('miniatura'); if (m._url) URL.revokeObjectURL(m._url); m._url = URL.createObjectURL(blob); m.src = m._url; m.style.visibility = 'visible';
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const id = Math.max(0, ...dados.map(d => d.id)) + 1;
+  const d = { id, estado: 'nova', numero: null, letra: null, auto: null, hash: await hash(bytes), orig: 'camera', tam: bytes.length, mod: Date.now() };
+  dados.push(d); // reserva o numero antes de gravar (foto rapida em seguida)
+  try { await tx('fotos', 'readwrite', st => st.put(bytes, id)); await salvarDado(d); }
+  catch (e) { dados = dados.filter(x => x !== d); fotosTela--; $('contaCam').textContent = fotosTela; alert('Não consegui guardar a foto. Tire de novo.'); }
+}
+
+// celular sem o icone na tela: ensina a instalar (igual ao app antigo)
+function mostrarInstalar() {
+  const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (inst) return;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), dentroApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//.test(ua);
+  const el = $('instalar'); el.hidden = false;
+  if (dentroApp && !ios) el.innerHTML = '<b>Abra este link no Google Chrome</b> (3 pontinhos > Abrir no Chrome). Dentro do WhatsApp o app não funciona direito.';
+  else if (ios && (dentroApp || !/Safari/.test(ua) || /CriOS|FxiOS/.test(ua)))
+    el.innerHTML = '<b>Abra este link no Safari.</b> Depois toque em Compartilhar (quadrado com seta) e em <b>Adicionar à Tela de Início</b>.';
+  else if (ios) el.innerHTML = '<b>Para instalar:</b> toque em Compartilhar (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>.';
+  else el.innerHTML = '<b>Para instalar:</b> toque nos 3 pontinhos do Chrome e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.';
+}
+
+// qualquer erro inesperado aparece na tela (para mandar print)
+addEventListener('error', e => { try { $('situacao').textContent = 'Erro: ' + (e.message || e); } catch (x) {} });
+addEventListener('unhandledrejection', e => { try { const m = (e.reason && e.reason.message) || e.reason; $('situacao').textContent = 'Erro: ' + m; } catch (x) {} });
 
 // ---------- conferencia na tela ----------
 let conf = [], ci = 0, urlConf = null;
@@ -196,7 +294,7 @@ async function montarPdfs(semId) {
     for (let i = 0; i < Math.min(POR, l.itens.length - k); i++) {
       const d = l.itens[k + i], px = (i % COLS) * W, py = 50 + Math.floor(i / COLS) * H;
       try {
-        const im = await createImageBitmap(new Blob([await pegarFoto(d.id)], { type: 'image/jpeg' }));
+        const im = await abrirImagem(new Blob([await pegarFoto(d.id)], { type: "image/jpeg" }));
         const s = Math.min((W - 10) / im.width, (H - 55) / im.height);
         x.drawImage(im, px + 5, py, im.width * s, im.height * s); im.close && im.close();
       } catch (e) {}
@@ -223,15 +321,17 @@ async function enviar() {
 
 // ---------- telas e botoes ----------
 function mostrar(id) { document.querySelectorAll('.tela').forEach(t => t.classList.toggle('ativa', t.id === id)); window.scrollTo(0, 0); }
-let fotoDaCamera = null;
 async function iniciar() {
   $('versao').textContent = VERSAO;
-  await abrirBanco(); await carregar();
+  mostrarInstalar();
+  try { await abrirBanco(); await carregar(); }
+  catch (e) { $('situacao').textContent = 'Este navegador não deixa o app guardar as fotos (aba anônima?). Abra o link numa aba normal do Safari ou do Chrome.'; return; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   $('btnGaleria').onclick = () => $('galeria').click();
   $('galeria').onchange = e => { importar(e.target.files); e.target.value = ''; };
-  $('btnCamera').onclick = () => $('camera').click();
-  $('camera').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; fotoDaCamera = Math.max(0, ...dados.map(d => d.id)) + 1; await importar([f]); };
+  $('btnCamera').onclick = abrirCamera;
+  $('fecharCamera').onclick = fecharCamera;
+  $('disparo').onclick = disparar;
   $('btnConferir').onclick = abrirConferir;
   $('confCerto').onclick = () => confSalvar(false);
   $('confIlegivel').onclick = () => confSalvar(true);

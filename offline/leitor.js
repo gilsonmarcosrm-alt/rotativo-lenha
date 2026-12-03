@@ -7,12 +7,16 @@ const Leitor = (() => {
 
   async function iniciar(aviso) {
     if (det) return;
+    if (typeof WebAssembly !== 'object') throw new Error('SEM_WASM');
     ort.env.wasm.numThreads = 1;          // GitHub Pages nao libera varias threads
+    ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = new URL('lib/', location.href).href;
     aviso && aviso('Preparando o leitor (só na primeira vez demora)...');
     dic = await (await fetch('modelos/dict.json')).json();
-    const op = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-    det = await ort.InferenceSession.create('modelos/det.onnx', op);
+    // celular com pouca memoria: sem reserva extra de memoria
+    const op = { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false };
+    try { det = await ort.InferenceSession.create('modelos/det.onnx', op); }
+    catch (e) { ort.env.wasm.simd = false; det = await ort.InferenceSession.create('modelos/det.onnx', op); } // celular antigo
     rec = await ort.InferenceSession.create('modelos/rec.onnx', op);
   }
 
