@@ -47,7 +47,7 @@ function atualizar(msg) {
   $('btnRelatorio').disabled = !dados.length || novas > 0 || conf > 0 || lendo || importando;
   if (msg !== undefined) { $('situacao').textContent = msg; $('situacao').className = 'info'; return; }
   const s = $('situacao');
-  if (!dados.length) { s.textContent = 'Traga as fotos da galeria ou tire fotos. O app lê as etiquetas sozinho, sem internet.'; s.className = 'info'; }
+  if (!dados.length) { s.textContent = ''; s.className = '';  /* 14/12/2026 (Gilson): sem mensagem de boas-vindas */ }
   else if (novas) { s.textContent = `Faltam ler ${novas} fotos.`; s.className = 'info'; }
   else if (conf) { s.textContent = `Leitura terminada. Confira ${conf} fotos duvidosas antes do relatório.`; s.className = 'info alerta'; }
   else { s.textContent = 'Tudo lido e conferido. Pode gerar o relatório.'; s.className = 'info ok'; }
@@ -323,7 +323,7 @@ async function enviar() {
 function mostrar(id) { document.querySelectorAll('.tela').forEach(t => t.classList.toggle('ativa', t.id === id)); window.scrollTo(0, 0); }
 async function iniciar() {
   $('versao').textContent = VERSAO;
-  mostrarInstalar();
+  // 14/12/2026 (Gilson): aviso de instalar tirado da tela
   try { await abrirBanco(); await carregar(); }
   catch (e) { $('situacao').textContent = 'Este navegador não deixa o app guardar as fotos (aba anônima?). Abra o link numa aba normal do Safari ou do Chrome.'; return; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
