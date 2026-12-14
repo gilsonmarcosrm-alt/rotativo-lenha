@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inventário Lenha</title>
+<!-- 14/12/2026 (Gilson): pagina para instalar o icone no celular, igual a do Painel de Estudos -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b111a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventário Lenha">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="img/icone-lenha-180.png">
+<link rel="icon" href="img/icone-lenha-192.png">
+<style>
+html,body{margin:0;min-height:100%;background:#0b111a;color:#dfe6f0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+.c{max-width:440px;margin:0 auto;padding:calc(34px + env(safe-area-inset-top)) 22px 40px;box-sizing:border-box;text-align:center}
+.ic{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+h1{font-size:22px;margin:16px 0 4px}p.s{color:#8b97aa;margin:0 0 22px;font-size:15px}
+ol{list-style:none;padding:0;margin:0;text-align:left;display:flex;flex-direction:column;gap:10px}
+li{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:16px;line-height:1.35}
+li b.n{flex:none;width:28px;height:28px;border-radius:50%;background:#4ea1ff;color:#0b111a;display:flex;align-items:center;justify-content:center;font-size:15px}
+li svg{width:22px;height:22px;vertical-align:-5px;stroke:#4ea1ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ok{margin-top:18px;color:#8b97aa;font-size:14px;line-height:1.45}
+.bt{display:inline-block;margin-top:22px;padding:13px 22px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:none;color:#dfe6f0;text-decoration:none;font-size:15px;font-family:inherit}
+.bt.forte{display:block;width:100%;background:#4ea1ff;border-color:#4ea1ff;color:#0b111a;font-weight:600;font-size:17px}
+.so-android{display:none}
+body.android .so-iphone{display:none}
+body.android ol.so-android{display:flex}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><div class="c">
+<img class="ic" src="img/icone-lenha-180.png" alt="">
+<h1>Inventário Lenha no seu celular</h1>
+<p class="s">Instale o ícone uma vez e abra como um aplicativo.</p>
+<ol class="so-iphone">
+<li><b class="n">1</b><span>Esta página precisa estar aberta no app <b>Safari</b> (a bússola azul). Dentro do WhatsApp, do app do Claude ou de outro app, a opção não aparece: copie o link e cole no Safari.</span></li>
+<li><b class="n">2</b><span>No Safari, toque nos <b>três pontinhos ⋯</b> ao lado do endereço e depois em <b>Compartilhar</b> <svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>.</span></li>
+<li><b class="n">3</b><span>Role a lista para baixo e toque em <b>Adicionar à Tela de Início</b>. Deixe ligado <b>Abrir como App Web</b> e toque em <b>Adicionar</b>.</span></li>
+</ol>
+<ol class="so-android">
+<li><b class="n">1</b><span>Esta página precisa estar aberta no <b>Chrome</b>. Dentro do WhatsApp ou de outro app, copie o link e cole no Chrome.</span></li>
+<li><b class="n">2</b><span>Toque nos <b>três pontinhos ⋮</b> no canto de cima.</span></li>
+<li><b class="n">3</b><span>Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>) e confirme em <b>Instalar</b>.</span></li>
+</ol>
+<button class="bt forte" id="instalarAgora" hidden>Instalar agora</button>
+<div class="ok">O ícone abre o app em tela cheia, como os outros aplicativos do celular.</div>
+<a class="bt" href="./">Abrir o app agora</a>
+</div>
+<script>
+if (/android/i.test(navigator.userAgent)) document.body.classList.add('android');
+// aberto pelo icone ja instalado: vai direto para o app
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.replace('./');
+// no iPhone o icone guarda o endereco da pagina aberta: troca para o endereco do app antes de salvar
+try { history.replaceState(null, '', './'); } catch (e) {}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// Android (Chrome): botao para instalar direto
+var pedido = null, bt = document.getElementById('instalarAgora');
+addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; bt.hidden = false; });
+bt.onclick = function () { if (!pedido) return; pedido.prompt(); pedido.userChoice.then(function () { pedido = null; bt.hidden = true; }); };
+addEventListener('appinstalled', function () { bt.hidden = true; });
+</script>
+</body>
+</html>
