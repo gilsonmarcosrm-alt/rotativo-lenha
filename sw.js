@@ -1,7 +1,7 @@
 // Guarda o app no celular para funcionar sem internet no deposito.
 // Com internet: sempre busca a versao nova. Sem internet: usa a guardada.
-const CACHE = 'contalenha-v37';
-const ARQUIVOS = ['./', 'index.html', 'app.js', 'manifest.json', 'img/logo.png', 'img/icone-lenha-180.png', 'img/icone-lenha-192.png', 'img/icone-lenha-512.png'];
+const CACHE = 'contalenha-v38';
+const ARQUIVOS = ['./', 'index.html', 'app.js', 'manifest.json', 'img/logo.png', 'img/icone-minerva-180.png', 'img/icone-minerva-192.png', 'img/icone-minerva-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

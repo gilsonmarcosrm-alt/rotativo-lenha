@@ -8,7 +8,7 @@
   "background_color": "#ffffff",
   "theme_color": "#1f3a5f",
   "icons": [
-    { "src": "img/icone-lenha-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "img/icone-lenha-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "img/icone-minerva-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icone-minerva-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
